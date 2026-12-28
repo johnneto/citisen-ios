@@ -148,10 +148,13 @@ trailing_whitespace:
 custom_rules:
   no_print_in_production:
     name: "print() in source"
-    regex: '(?<!\\/\\/.*)\\bprint\\('
+    regex: '\bprint\s*\('
+    excluded_match_kinds:
+      - comment
+      - doccomment
+      - string
     message: "Avoid print(); use a proper logger (os.Logger) instead."
     severity: warning
-    # Note: match_kinds removed — not supported in custom rules for this SwiftLint version
 
   no_hardcoded_api_keys:
     name: "Hardcoded API key"

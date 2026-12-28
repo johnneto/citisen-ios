@@ -98,6 +98,7 @@ struct SavedCollectionsView: View {
                 .clipShape(Capsule())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(grouping == option ? .isSelected : [])
     }
 
     // MARK: - Empty state

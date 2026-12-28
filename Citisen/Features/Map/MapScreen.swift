@@ -25,6 +25,9 @@ struct MapScreen: View {
             if let viewModel {
                 mapContent(viewModel)
                 overlay(viewModel)
+                    .opacity(router.isHamburgerOpen ? 0 : 1)
+                    .allowsHitTesting(!router.isHamburgerOpen)
+                    .accessibilityHidden(router.isHamburgerOpen)
                 if case .loading = viewModel.phase {
                     MapLoadingOverlay(mode: prefs.activeMode)
                         .ignoresSafeArea()
@@ -242,8 +245,9 @@ struct MapScreen: View {
             }
 
             TravelModeToolbar()
-                .padding(.horizontal, 12)
-                .padding(.bottom, 22)
+                .frame(height: 64)
+                .padding(.top, 8)
+                .padding(.bottom, 16)
         }
         .alert(
             "Location access needed",

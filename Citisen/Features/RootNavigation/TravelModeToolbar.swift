@@ -1,112 +1,78 @@
 import SwiftUI
+import UIKit
 
-/// The travel-mode selector: a grouped bar of mode controls styled to match
-/// `MapTopBar`. The five modes share one Liquid Glass surface (`strength:
-/// .regular`, like the top bar); the active mode is emphasized with a capsule
-/// tinted in its own `mode.color`.
-struct TravelModeToolbar: View {
+/// Only the selector changes. The map stays in a single SwiftUI hierarchy.
+struct TravelModeToolbar: UIViewRepresentable {
     @Environment(UserPreferencesService.self)
     private var prefs
     @Environment(AppRouter.self)
     private var router
 
-    @Namespace private var selectionNS
+    func makeCoordinator() -> Coordinator {
+        Coordinator()
+    }
 
-    private static let selectionSpring: Animation = .spring(
-        response: 0.42,
-        dampingFraction: 0.74,
-        blendDuration: 0.18
-    )
+    func makeUIView(context: Context) -> UITabBar {
+        let bar = UITabBar()
+        bar.delegate = context.coordinator
+        let press = UILongPressGestureRecognizer(
+            target: context.coordinator, action: #selector(Coordinator.customize(_:))
+        )
+        press.delegate = context.coordinator
+        bar.addGestureRecognizer(press)
+        return bar
+    }
 
-    var body: some View {
-        HStack(spacing: 2) {
-            ForEach(Array(prefs.tabBarOrder.enumerated()), id: \.offset) { index, mode in
-                ModeToolbarButton(
-                    mode: mode,
-                    isSelected: prefs.activeModeIndex == index,
-                    selectionNS: selectionNS,
-                    onSelect: { select(index) },
-                    onCustomize: customizeAction(forOrderIndex: index)
-                )
+    func updateUIView(_ bar: UITabBar, context: Context) {
+        let modes = prefs.tabBarOrder
+        if context.coordinator.modes != modes {
+            context.coordinator.modes = modes
+            bar.items = modes.enumerated().map { index, mode in
+                UITabBarItem(title: mode.displayName, image: UIImage(systemName: mode.iconSymbol), tag: index)
             }
         }
-        .padding(6)
-        .liquidGlass(corner: 28, strength: .regular, interactive: true)
-        .animation(Self.selectionSpring, value: prefs.activeModeIndex)
-    }
-
-    /// Returns a closure that opens the mode picker for a customizable slot, or
-    /// `nil` for the pinned `.standard` centerpiece.
-    private func customizeAction(forOrderIndex index: Int) -> (() -> Void)? {
-        guard let slot = TabBarLayout.slotIndex(forOrderIndex: index) else { return nil }
-        return { router.present(.modePicker(slotIndex: slot)) }
-    }
-
-    private func select(_ index: Int) {
-        guard prefs.activeModeIndex != index else { return }
-        #if canImport(UIKit)
-        UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        #endif
-        router.dismissSheet()
-        withAnimation(Self.selectionSpring) {
+        context.coordinator.select = { index in
+            guard prefs.activeModeIndex != index else { return }
+            if case .modePicker = router.presentedSheet { return }
+            router.dismissSheet()
             prefs.activeModeIndex = index
         }
-    }
-}
-
-// MARK: - Mode button
-
-private struct ModeToolbarButton: View {
-    let mode: TravelMode
-    let isSelected: Bool
-    let selectionNS: Namespace.ID
-    let onSelect: () -> Void
-    let onCustomize: (() -> Void)?
-
-    var body: some View {
-        Button(action: onSelect) {
-            VStack(spacing: 3) {
-                Image(systemName: mode.iconSymbol)
-                    .font(.system(size: 22, weight: .semibold))
-                Text(mode.displayName)
-                    .font(.system(size: 9, weight: .semibold))
-                    .tracking(0.3)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-            .foregroundStyle(isSelected ? Color.white : AppColor.textSecondary)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 9)
-            .background(selectionHighlight)
-            .contentShape(Rectangle())
+        context.coordinator.pick = { slot in
+            router.present(.modePicker(slotIndex: slot))
         }
-        .buttonStyle(.plain)
-        .modifier(CustomizeMenu(action: onCustomize))
-        .accessibilityLabel("\(mode.displayName) mode")
-        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : [.isButton])
-    }
-
-    @ViewBuilder private var selectionHighlight: some View {
-        if isSelected {
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .fill(mode.color)
-                .shadow(color: mode.color.opacity(0.4), radius: 8, x: 0, y: 3)
-                .matchedGeometryEffect(id: "modeSelection", in: selectionNS)
+        bar.itemPositioning = .fill
+        bar.tintColor = UIColor(prefs.activeMode.color)
+        if let items = bar.items, items.indices.contains(prefs.activeModeIndex) {
+            bar.selectedItem = items[prefs.activeModeIndex]
         }
     }
-}
 
-/// Attaches the slot-customization context menu only to customizable modes.
-private struct CustomizeMenu: ViewModifier {
-    let action: (() -> Void)?
+    final class Coordinator: NSObject, UITabBarDelegate, UIGestureRecognizerDelegate {
+        var modes: [TravelMode] = []
+        var select: ((Int) -> Void)?
+        var pick: ((Int) -> Void)?
 
-    func body(content: Content) -> some View {
-        if let action {
-            content.contextMenu {
-                Button("Change mode…", systemImage: "slider.horizontal.3", action: action)
+        func tabBar(_ tabBar: UITabBar, didSelect item: UITabBarItem) {
+            select?(item.tag)
+        }
+
+        // The native selection gesture starts tracking before a hold is recognized.
+        func gestureRecognizer(
+            _ gestureRecognizer: UIGestureRecognizer,
+            shouldRecognizeSimultaneouslyWith otherGestureRecognizer: UIGestureRecognizer
+        ) -> Bool {
+            true
+        }
+
+        @objc
+        func customize(_ gesture: UILongPressGestureRecognizer) {
+            guard gesture.state == .began, let bar = gesture.view, bar.bounds.width > 0 else { return }
+            let fraction = gesture.location(in: bar).x / bar.bounds.width
+            let offset = Int(fraction * CGFloat(modes.count))
+            let index = bar.effectiveUserInterfaceLayoutDirection == .rightToLeft ? modes.count - offset - 1 : offset
+            if let slot = TabBarLayout.slotIndex(forOrderIndex: index) {
+                pick?(slot)
             }
-        } else {
-            content
         }
     }
 }

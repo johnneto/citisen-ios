@@ -19,16 +19,27 @@ final class MapNavigationTests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
         nearMe.tap()
-        let modes = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", " mode"))
+        let modes = app.tabBars.firstMatch.buttons
         XCTAssertEqual(modes.count, 5)
-        let selected = modes.allElementsBoundByIndex.first { $0.isSelected }
-        XCTAssertNotNil(selected)
-        let other = modes.allElementsBoundByIndex.first { !$0.isSelected }
-        other?.tap()
-        XCTAssertTrue(other?.isSelected == true)
-        selected?.tap()
+        for index in [0, 1, 3, 4, 2] {
+            let mode = modes.element(boundBy: index)
+            mode.tap()
+            XCTAssertTrue(mode.wait(for: \.isSelected, toEqual: true, timeout: 3))
+            XCTAssertTrue(nearMe.isHittable)
+        }
         app.buttons["Search"].tap()
         XCTAssertTrue(app.textFields["Search places or cities"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testLongPressOpensModePicker() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-citisen-map-tests"]
+        app.launch()
+        let first = app.tabBars.firstMatch.buttons.element(boundBy: 0)
+        XCTAssertTrue(first.wait(for: \.isHittable, toEqual: true, timeout: 12))
+        first.press(forDuration: 0.8)
+        XCTAssertTrue(app.navigationBars["Choose a mode"].waitForExistence(timeout: 5))
     }
 
     @MainActor

@@ -23,7 +23,7 @@ struct LiquidGlassLoader: View {
         }
         .padding(.horizontal, Spacing.md)
         .padding(.vertical, size > 40 ? Spacing.md : 10)
-        .liquidGlassPill(strength: .regular, interactive: false, tint: mode.color.opacity(0.45))
+        .liquidGlassPill(strength: .regular, interactive: false)
         .overlay(
             Capsule()
                 .strokeBorder(mode.color.opacity(0.35), lineWidth: 0.8)

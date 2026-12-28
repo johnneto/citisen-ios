@@ -17,7 +17,7 @@ struct HamburgerMenuView: View {
     var body: some View {
         ZStack(alignment: .trailing) {
             if router.isHamburgerOpen {
-                Color.black.opacity(0.4)
+                Color.clear
                     .ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture { router.closeHamburger() }
@@ -53,7 +53,7 @@ struct HamburgerMenuView: View {
     private var drawer: some View {
         VStack(alignment: .leading, spacing: 0) {
             header
-                .padding(.top, 64)
+                .padding(.top, 26)
                 .padding(.horizontal, Spacing.lg)
                 .padding(.bottom, Spacing.lg)
 
@@ -119,15 +119,9 @@ struct HamburgerMenuView: View {
                 .padding(.bottom, 32)
         }
         .frame(width: 300)
-        .background(AppColor.surfaceElevated)
-        .clipShape(RoundedCorners(tl: 16, bl: 16))
-        .overlay(
-            Rectangle()
-                .fill(AppColor.divider)
-                .frame(width: 0.5)
-                .frame(maxHeight: .infinity),
-            alignment: .leading
-        )
+        .liquidGlass(corner: 32)
+        .padding(.trailing, 10)
+        .padding(.vertical, 10)
     }
 
     private var header: some View {

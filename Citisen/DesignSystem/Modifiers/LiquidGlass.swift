@@ -12,7 +12,7 @@ struct LiquidGlassModifier: ViewModifier {
         var fallbackMaterial: Material {
             switch self {
             case .thin: return .thinMaterial
-            case .regular: return .ultraThinMaterial
+            case .regular: return .regularMaterial
             case .thick: return .regularMaterial
             }
         }
@@ -67,7 +67,7 @@ extension View {
     }
 
     func liquidGlassPill(
-        strength: LiquidGlassModifier.Strength = .thick,
+        strength: LiquidGlassModifier.Strength = .regular,
         interactive: Bool = false,
         tint: Color? = nil
     ) -> some View {

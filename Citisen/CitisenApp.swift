@@ -17,11 +17,26 @@ struct CitisenApp: App {
         }
     }()
 
+    private static var usesTestPlaces: Bool {
+        #if DEBUG
+        ProcessInfo.processInfo.arguments.contains("-citisen-map-tests")
+        #else
+        false
+        #endif
+    }
+
     init() {
         KeychainService.shared.bootstrap(from: AppSecrets.fromBundle())
-        let prefs = UserPreferencesService()
-        MainActor.assumeIsolated {
-            CacheMigrator.runIfNeeded(prefs: prefs)
+        let prefs: UserPreferencesService
+        if Self.usesTestPlaces, let defaults = UserDefaults(suiteName: "Citisen.MapNavigationTests") {
+            defaults.removePersistentDomain(forName: "Citisen.MapNavigationTests")
+            prefs = UserPreferencesService(defaults: defaults)
+            prefs.onboardingComplete = true
+        } else {
+            prefs = UserPreferencesService()
+            MainActor.assumeIsolated {
+                CacheMigrator.runIfNeeded(prefs: prefs)
+            }
         }
         PlacePhotoCache.purgeExpired(
             ttl: AppConfig.Spots.photoCacheTTLSeconds,
@@ -46,12 +61,12 @@ struct CitisenApp: App {
 
     private static func makePlacesService() -> PlacesService {
         let backend: any PlacesBackend
-        if FeatureFlags.aiCurationEnabled, FeatureFlags.googlePlacesEnabled {
+        if !usesTestPlaces, FeatureFlags.aiCurationEnabled, FeatureFlags.googlePlacesEnabled {
             backend = RemotePlacesBackend()
             AppLog.app.debug("Using RemotePlacesBackend")
         } else {
             backend = MockPlacesBackend()
-            AppLog.app.debug("Using MockPlacesBackend (feature flags off)")
+            AppLog.app.debug("Using MockPlacesBackend")
         }
         return MainActor.assumeIsolated {
             PlacesService(backend: backend)

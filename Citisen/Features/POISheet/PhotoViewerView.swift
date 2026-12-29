@@ -46,7 +46,7 @@ struct PhotoViewerView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .padding(10)
-                    .background(.ultraThinMaterial, in: Circle())
+                    .liquidGlassPill(interactive: true)
             }
             .padding(.top, 12)
             .padding(.trailing, 16)
